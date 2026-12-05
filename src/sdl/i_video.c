@@ -1341,15 +1341,50 @@ static void Impl_DenormalizeTouchCoords(float *x, float *y)
 	*y = (*y) * (float)h;
 }
 
+// SDL finger IDs are not small indices everywhere. On iOS each one is
+// the UITouch pointer, so it never fits NUMTOUCHFINGERS and every touch
+// was dropped. Map each SDL finger to a slot of our own.
+static SDL_FingerID touchslotid[NUMTOUCHFINGERS];
+static boolean touchslotused[NUMTOUCHFINGERS];
+
+static INT32 Impl_GetTouchSlot(SDL_FingerID fid, boolean allocate)
+{
+	INT32 i;
+
+	for (i = 0; i < NUMTOUCHFINGERS; i++)
+	{
+		if (touchslotused[i] && touchslotid[i] == fid)
+			return i;
+	}
+
+	if (!allocate)
+		return -1;
+
+	for (i = 0; i < NUMTOUCHFINGERS; i++)
+	{
+		if (!touchslotused[i])
+		{
+			touchslotused[i] = true;
+			touchslotid[i] = fid;
+			return i;
+		}
+	}
+
+	return -1;
+}
+
 static void Impl_HandleTouchEvent(SDL_TouchFingerEvent evt)
 {
 	event_t event;
 	touchevent_t finger;
-	INT32 id = (INT32)(evt.fingerId);
+	INT32 id = Impl_GetTouchSlot(evt.fingerId, (evt.type == SDL_FINGERDOWN));
 	float x, y, dx, dy;
 
-	if (id >= NUMTOUCHFINGERS)
+	if (id < 0 || id >= NUMTOUCHFINGERS)
 		return;
+
+	if (evt.type == SDL_FINGERUP)
+		touchslotused[id] = false;
 
 	switch (evt.type)
 	{
