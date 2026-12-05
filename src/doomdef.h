@@ -139,7 +139,7 @@ extern FILE *logstream;
 extern char logfilename[1024];
 #endif
 
-#if defined(LOGMESSAGES) && (defined (__unix__) || defined(__APPLE__) || defined (UNIXCOMMON)) && !defined(__ANDROID__)
+#if defined(LOGMESSAGES) && (defined (__unix__) || defined(__APPLE__) || defined (UNIXCOMMON)) && !defined(__ANDROID__) && !defined(__IPHONEOS__)
 #define LOGSYMLINK
 #endif
 
@@ -187,6 +187,12 @@ extern char logfilename[1024];
 // Load Android assets
 #if defined(__ANDROID__)
 #define UNPACK_FILES
+#define USE_ANDROID_PK3
+#endif
+
+// iOS: reuse the Android port's touch-control graphics (android.pk3),
+// shipped inside the app bundle.
+#if defined(__IPHONEOS__)
 #define USE_ANDROID_PK3
 #endif
 
@@ -526,7 +532,11 @@ enum {
 };
 
 // Name of local directory for config files and savegames
-#if (defined (__unix__) || defined (UNIXCOMMON)) && !defined (__CYGWIN__) && !defined (__APPLE__)
+#if defined(__IPHONEOS__)
+// iOS: $HOME is the app container, so srb2home becomes <container>/Documents,
+// which is what the Files app shows under "On My iPhone > SRB2".
+#define DEFAULTDIR "Documents"
+#elif (defined (__unix__) || defined (UNIXCOMMON)) && !defined (__CYGWIN__) && !defined (__APPLE__)
 #define DEFAULTDIR ".srb2"
 #else
 #define DEFAULTDIR "srb2"

@@ -20,6 +20,25 @@
 #include "g_input.h"
 
 #ifdef TOUCHINPUTS
+// ===========================================================================
+// On-screen touch control size  (iOS port: smaller buttons by default)
+// ---------------------------------------------------------------------------
+// TOUCH_DEFAULT_GUISCALE is the default of the "touch_guiscale" cvar
+// (in game: Options > Touch Screen Options... > Touch Controls... > Preset >
+// Size). It scales the whole default preset uniformly: jump/spin/fire
+// buttons, the d-pad and the joystick, plus the pause/console buttons while "touch_scalemeta" is on.
+//
+//   Android port default : 0.75
+//   This port            : 0.525  (= 0.75 * 0.70, i.e. ~70% of Android)
+//
+// Change it here to change the out-of-the-box size, or in game with
+//   touch_guiscale 0.6        (console)  - any value MIN..MAX below.
+// Players who already have a config.cfg keep their saved value.
+// ===========================================================================
+#define TOUCH_DEFAULT_GUISCALE "0.525"
+#define TOUCH_MIN_GUISCALE     (FRACUNIT/4)   // was FRACUNIT/2 on Android
+#define TOUCH_MAX_GUISCALE     (3 * FRACUNIT)
+
 extern boolean ts_ready;
 
 boolean TS_Ready(void);

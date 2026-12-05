@@ -218,12 +218,26 @@ if("${SRB2_CONFIG_HWRENDER}")
 	endif()
 
 	if(SRB2_CONFIG_HAVE_GLES2)
+		# Like the Android build, define both: HAVE_GLES selects an OpenGL ES
+		# context in sdl/i_video.c, HAVE_GLES2 selects the ES 2.0 backend.
+		target_compile_definitions(SRB2SDL2 PRIVATE -DHAVE_GLES -DHAVE_GLES2)
 		message(STATUS "HWRender using GLES2 backend.")
 	elseif(SRB2_CONFIG_HAVE_GLES)
+		target_compile_definitions(SRB2SDL2 PRIVATE -DHAVE_GLES)
 		message(STATUS "HWRender using GLES backend.")
 	else()
 		message(STATUS "HWRender using OpenGL backend.")
 	endif()
+endif()
+
+# Mobile port features (touch controls, native screen resolution).
+if(SRB2_CONFIG_TOUCHINPUTS)
+	target_compile_definitions(SRB2SDL2 PRIVATE -DTOUCHINPUTS -DNATIVESCREENRES)
+endif()
+
+# Unofficial iOS port
+if(SRB2_IOS)
+	add_subdirectory(ios)
 endif()
 
 # Targets

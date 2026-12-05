@@ -1,0 +1,111 @@
+name: iOS (unsigned IPA)
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      with_curl:
+        description: 'Experimental: build libcurl (master server list + HTTP add-on downloads)'
+        type: boolean
+        default: false
+      bundle_assets:
+        description: 'Bundle the official SRB2 2.2.15 game data in the IPA'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build SRB2.ipa
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      WITH_CURL: ${{ (github.event_name == 'workflow_dispatch' && inputs.with_curl) && '1' || '0' }}
+      BUNDLE_ASSETS: ${{ (github.event_name != 'workflow_dispatch' || inputs.bundle_assets) && '1' || '0' }}
+      DEPS_PREFIX: ${{ github.workspace }}/build-deps/prefix
+      ASSET_DIR: ${{ github.workspace }}/build-assets
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Tools
+        run: |
+          brew list ninja >/dev/null 2>&1 || brew install ninja
+          cmake --version
+          ninja --version
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+
+      - name: Cache iOS dependencies
+        id: deps-cache
+        uses: actions/cache@v4
+        with:
+          path: build-deps/prefix
+          key: ios-deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('ios/build-deps.sh') }}-curl${{ env.WITH_CURL }}
+
+      - name: Build dependencies (SDL2, SDL2_mixer, libpng)
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        run: |
+          if [ "$WITH_CURL" = "1" ]; then
+            ios/build-deps.sh "$DEPS_PREFIX" --with-curl
+          else
+            ios/build-deps.sh "$DEPS_PREFIX"
+          fi
+
+      - name: Cache SRB2 game data
+        if: env.BUNDLE_ASSETS == '1'
+        id: assets-cache
+        uses: actions/cache@v4
+        with:
+          path: build-assets
+          key: srb2-assets-2.2.15-${{ hashFiles('ios/fetch-assets.sh') }}
+
+      - name: Download official SRB2 2.2.15 game data
+        if: env.BUNDLE_ASSETS == '1' && steps.assets-cache.outputs.cache-hit != 'true'
+        run: ios/fetch-assets.sh "$ASSET_DIR"
+
+      - name: Build SRB2.app and package unsigned IPA
+        env:
+          SRB2_IOS_BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          if [ "$BUNDLE_ASSETS" = "1" ]; then
+            ios/build-app.sh "$DEPS_PREFIX" dist "$ASSET_DIR"
+          else
+            ios/build-app.sh "$DEPS_PREFIX" dist
+          fi
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            NAME="SRB2-iOS-${GITHUB_REF_NAME}-unsigned.ipa"
+          else
+            NAME="SRB2-iOS-${GITHUB_SHA::7}-unsigned.ipa"
+          fi
+          mv dist/SRB2.ipa "dist/$NAME"
+          echo "IPA_NAME=$NAME" >> "$GITHUB_ENV"
+          ls -lh dist
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.IPA_NAME }}
+          path: dist/${{ env.IPA_NAME }}
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Publish release asset (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/${{ env.IPA_NAME }}
+          generate_release_notes: true
+          body: |
+            Unofficial, unsigned SRB2 iOS build for sideloading (AltStore / Sideloadly / TrollStore).
+            Not affiliated with SEGA or Sonic Team Junior. See README.md for install steps.

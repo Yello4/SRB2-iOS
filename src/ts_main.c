@@ -95,8 +95,8 @@ consvar_t cv_touchpreset = CVAR_INIT ("touch_preset", "Default", TOUCHCVARFLAGS,
 consvar_t cv_touchlayout = CVAR_INIT ("touch_layout", "None", TOUCHCVARFLAGS, NULL, TS_LoadLayoutFromCVar);
 consvar_t cv_touchcamera = CVAR_INIT ("touch_camera", "On", TOUCHCVARFLAGS, CV_OnOff, TS_UpdateControls);
 
-static CV_PossibleValue_t touchpresetscale_cons_t[] = {{FRACUNIT/2, "MIN"}, {3 * FRACUNIT, "MAX"}, {0, NULL}};
-consvar_t cv_touchpresetscale = CVAR_INIT ("touch_guiscale", "0.75", CV_FLOAT | TOUCHCVARFLAGS | APK_CV_SLIDER_SAFE, touchpresetscale_cons_t, TS_UpdateControls);
+static CV_PossibleValue_t touchpresetscale_cons_t[] = {{TOUCH_MIN_GUISCALE, "MIN"}, {TOUCH_MAX_GUISCALE, "MAX"}, {0, NULL}};
+consvar_t cv_touchpresetscale = CVAR_INIT ("touch_guiscale", TOUCH_DEFAULT_GUISCALE, CV_FLOAT | TOUCHCVARFLAGS | APK_CV_SLIDER_SAFE, touchpresetscale_cons_t, TS_UpdateControls);
 consvar_t cv_touchscalemeta = CVAR_INIT ("touch_scalemeta", "Yes", TOUCHCVARFLAGS, CV_YesNo, TS_UpdateControls);
 
 static CV_PossibleValue_t touchcorners_cons_t[] = {{0, "MIN"}, {64, "MAX"}, {0, NULL}};

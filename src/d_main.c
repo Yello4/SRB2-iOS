@@ -57,6 +57,9 @@
 #include "w_wad.h"
 #include "z_zone.h"
 #include "d_main.h"
+#if defined(__IPHONEOS__)
+#include "ios/i_ios.h"
+#endif
 #include "netcode/d_netfil.h"
 #include "m_cheat.h"
 #include "y_inter.h"
@@ -1275,7 +1278,11 @@ static void IdentifyVersion(void)
 	if (srb2wad != NULL && FIL_ReadFileOK(srb2wad))
 		D_AddFile(&startupwadfiles, srb2wad, ASSET_HASH_SRB2_PK3);
 	else
+#if defined(__IPHONEOS__)
+		I_Error("%s not found!\n\nThis build has no bundled game data. Copy srb2.pk3, zones.pk3, characters.pk3 and music.pk3 from the official SRB2 " SRB2VERSION " release into Files > On My iPhone > SRB2, then relaunch.\n", basepk3);
+#else
 		I_Error("%s not found! Expected in %s, ss file: %s\n", basepk3, srb2waddir, srb2wad);
+#endif
 
 	if (srb2wad)
 		free(srb2wad);
@@ -1297,7 +1304,23 @@ static void IdentifyVersion(void)
 
 #ifdef USE_ANDROID_PK3
 	// Android assets
+#if defined(__IPHONEOS__)
+	// iOS: android.pk3 always ships inside the app bundle, even when the
+	// base game data was placed in Documents instead.
+	{
+		const char *bundle = I_iOSBundlePath();
+		char mobilepk3[MAX_WADPATH];
+		if (bundle)
+			snprintf(mobilepk3, sizeof mobilepk3, "%s" PATHSEP "%s", bundle, ANDROID_PK3_FILENAME);
+		else
+			strlcpy(mobilepk3, ANDROID_PK3_FILENAME, sizeof mobilepk3);
+		if (!FIL_ReadFileOK(mobilepk3))
+			strlcpy(mobilepk3, FILEPATH(ANDROID_PK3_FILENAME), sizeof mobilepk3);
+		D_AddFile(&startupwadfiles, mobilepk3, ASSET_HASH_ANDROID_PK3);
+	}
+#else
 	D_AddFile(&startupwadfiles, ANDROID_PK3_FILENAME, ASSET_HASH_ANDROID_PK3);
+#endif
 #endif
 
 #if !defined (HAVE_SDL) || defined (HAVE_MIXER)
@@ -1431,6 +1454,12 @@ void D_SRB2Main(void)
 	// Create addons dir
 	snprintf(addonsdir, sizeof addonsdir, "%s%s%s", srb2home, PATHSEP, "addons");
 	I_mkdir(addonsdir, 0755);
+
+#if defined(__IPHONEOS__)
+	// iOS: make every user folder visible in the Files app right away
+	// (Documents/addons, logs, DOWNLOAD, luafiles, screenshots, movies, ...)
+	I_iOSCreateUserFolders(srb2home);
+#endif
 
 	// seed M_Random because it is necessary; seed P_Random for scripts that
 	// might want to use random numbers immediately at start

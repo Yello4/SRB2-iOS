@@ -141,6 +141,10 @@ static void InitLogging(void)
 
 #if defined (__unix__) || defined(__APPLE__) || defined (UNIXCOMMON)
 	logstream = fopen(logfilename, "w");
+#if defined(__IPHONEOS__)
+	// iOS: no latest-log.txt symlink (it shows up as a broken alias in Files).
+	(void)link;
+#else
 #ifdef DEFAULTDIR
 	if (logdir)
 		link = va("%s/"DEFAULTDIR"/latest-log.txt", logdir);
@@ -152,6 +156,7 @@ static void InitLogging(void)
 	{
 		I_OutputMsg("Error symlinking latest-log.txt: %s\n", strerror(errno));
 	}
+#endif/*__IPHONEOS__*/
 #else/*defined (__unix__) || defined(__APPLE__) || defined (UNIXCOMMON)*/
 	logstream = fopen("latest-log.txt", "wt+");
 #endif/*defined (__unix__) || defined(__APPLE__) || defined (UNIXCOMMON)*/

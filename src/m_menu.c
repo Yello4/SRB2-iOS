@@ -8527,6 +8527,13 @@ static void M_Addons(INT32 choice)
 	if (cv_addons_option.value == 3 && *cv_addons_folder.string != '\0')
 		pathname = cv_addons_folder.string;
 
+#if defined(__IPHONEOS__)
+	// iOS: the Files app is the only way to add files, so open the browser
+	// straight in Documents/addons (Files > On My iPhone > SRB2 > addons).
+	if (cv_addons_option.value != 3)
+		pathname = va("%s" PATHSEP "addons", srb2home);
+#endif
+
 	strlcpy(menupath, pathname, 1024);
 	menupathindex[(menudepthleft = menudepth-1)] = strlen(menupath) + 1;
 

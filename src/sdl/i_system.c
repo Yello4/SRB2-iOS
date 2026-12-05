@@ -90,7 +90,9 @@ typedef LPVOID (WINAPI *p_MapViewOfFile) (HANDLE, DWORD, DWORD, DWORD, SIZE_T);
 #ifdef FREEBSD
 #include <kvm.h>
 #endif
+#if !defined(__IPHONEOS__)
 #include <nlist.h>
+#endif
 #include <sys/sysctl.h>
 #endif
 #endif
@@ -139,8 +141,12 @@ typedef LPVOID (WINAPI *p_MapViewOfFile) (HANDLE, DWORD, DWORD, DWORD, SIZE_T);
 #define O_BINARY 0
 #endif
 
-#ifdef __APPLE__
+#if defined(__APPLE__) && !defined(__IPHONEOS__)
 #include "macosx/mac_resources.h"
+#endif
+
+#if defined(__IPHONEOS__)
+#include "../ios/i_ios.h"
 #endif
 
 #if defined(__ANDROID__)
@@ -192,7 +198,7 @@ const char *wadSearchPaths[] = {
 #define WADKEYWORD1 "srb2.pk3"
 /**	\brief holds wad path
 */
-static char returnWadPath[256];
+static char returnWadPath[1024];
 
 //Alam_GBC: SDL
 
@@ -2997,6 +3003,25 @@ static const char *locateWad(void)
 	}
 #endif
 
+#if defined(__IPHONEOS__)
+	// iOS: game data bundled inside SRB2.app first (CI bundles the official
+	// release files), then the app's Documents folder (Files app >
+	// On My iPhone > SRB2) as a fallback for builds without bundled data.
+	WadPath = I_iOSBundlePath();
+	if (WadPath)
+	{
+		strlcpy(returnWadPath, WadPath, sizeof returnWadPath);
+		CHECKWADPATH(returnWadPath);
+	}
+
+	WadPath = I_iOSDocumentsPath();
+	if (WadPath)
+	{
+		strlcpy(returnWadPath, WadPath, sizeof returnWadPath);
+		CHECKWADPATH(returnWadPath);
+	}
+#endif
+
 	I_OutputMsg("SRB2WADDIR");
 	// does SRB2WADDIR exist?
 	if (((envstr = I_GetEnv("SRB2WADDIR")) != NULL) && isWadPathOk(envstr))
@@ -3010,7 +3035,7 @@ static const char *locateWad(void)
 		return NULL;
 #endif
 
-#ifdef __APPLE__
+#if defined(__APPLE__) && !defined(__IPHONEOS__)
 	OSX_GetResourcesPath(returnWadPath);
 	CHECKWADPATH(returnWadPath);
 #endif

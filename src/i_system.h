@@ -415,7 +415,8 @@ void I_InitTouchScreen(void);
 */
 void I_TouchScreenAvailable(void);
 
-#ifdef VIRTUAL_KEYBOARD
+// Declared unconditionally: the SDL backend always defines these (as
+// no-ops without VIRTUAL_KEYBOARD) and m_menu.c calls them with TOUCHINPUTS.
 
 /**	\brief show the on-screen keyboard
 */
@@ -432,8 +433,6 @@ boolean I_KeyboardOnScreen(void);
 /**	\brief close the on-screen keyboard
 */
 void I_CloseScreenKeyboard(void);
-
-#endif
 
 // STORAGE //
 

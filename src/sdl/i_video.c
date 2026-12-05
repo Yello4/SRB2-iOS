@@ -153,7 +153,7 @@ static void Impl_SetDither(void);
 static consvar_t cv_dither = CVAR_INIT ("dither", "Off", CV_SAVE|CV_CALL|CV_NOINIT, CV_OnOff, Impl_SetDither);
 #endif
 
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(__IPHONEOS__)
 static void Impl_SetColorBufferDepth(INT32 red, INT32 green, INT32 blue, INT32 alpha);
 #endif
 
@@ -163,7 +163,7 @@ UINT8 graphics_started = 0; // Is used in console.c and screen.c
 boolean allow_fullscreen = false;
 static SDL_bool disable_fullscreen = SDL_FALSE;
 
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(__IPHONEOS__)
 #define USE_FULLSCREEN SDL_TRUE
 #else
 #define USE_FULLSCREEN (disable_fullscreen||!allow_fullscreen)?0:cv_fullscreen.value
@@ -1457,6 +1457,32 @@ int Android_EventFilter(void *userdata, SDL_Event *event)
 }
 #endif
 
+#if defined(__IPHONEOS__)
+// iOS kills apps that issue GL commands while in the background, and the
+// background notifications must be acted on before the event queue is
+// pumped again. This watch runs synchronously from UIKit's callbacks, so the
+// renderer sees I_AppOnBackground() immediately and skips drawing.
+static int SDLCALL Impl_iOSAppEventWatch(void *userdata, SDL_Event *event)
+{
+	(void)userdata;
+
+	switch (event->type)
+	{
+		case SDL_APP_WILLENTERBACKGROUND:
+		case SDL_APP_DIDENTERBACKGROUND:
+			appOnBackground = SDL_TRUE;
+			break;
+		case SDL_APP_DIDENTERFOREGROUND:
+			appOnBackground = SDL_FALSE;
+			break;
+		default:
+			break;
+	}
+
+	return 1;
+}
+#endif
+
 void Impl_HandleVideoEvent(SDL_Event *evt)
 {
 	switch (evt->type)
@@ -1464,6 +1490,14 @@ void Impl_HandleVideoEvent(SDL_Event *evt)
 		case SDL_WINDOWEVENT:
 			Impl_HandleWindowEvent(evt->window);
 			break;
+#if defined(__IPHONEOS__)
+		case SDL_APP_WILLENTERBACKGROUND:
+			Impl_Unfocused(true);
+			break;
+		case SDL_APP_DIDENTERFOREGROUND:
+			Impl_Unfocused(false);
+			break;
+#endif
 #if defined(__ANDROID__)
 		case SDL_APP_WILLENTERBACKGROUND:
 			Impl_AppWillEnterBackground();
@@ -2302,6 +2336,9 @@ static SDL_bool Impl_CreateWindow(SDL_bool fullscreen)
 
 #if defined(__ANDROID__)
 	Impl_SetColorBufferDepth(8, 8, 8, 8);
+#elif defined(__IPHONEOS__)
+	// iOS: 24-bit colour, opaque layer (SDL's UIKit default is RGB565)
+	Impl_SetColorBufferDepth(8, 8, 8, 0);
 #endif
 
 #ifdef NATIVESCREENRES
@@ -2383,7 +2420,7 @@ static void Impl_InitGLESDriver(void)
 }
 #endif
 
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(__IPHONEOS__)
 static void Impl_SetColorBufferDepth(INT32 red, INT32 green, INT32 blue, INT32 alpha)
 {
 	SDL_GL_SetAttribute(SDL_GL_RED_SIZE, red);
@@ -2427,6 +2464,13 @@ void Impl_InitVideoSubSystem(void)
 
 #ifdef MOBILE_PLATFORM
 	SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+#endif
+
+#if defined(__IPHONEOS__)
+	// Dim the home indicator and defer edge swipes so the touch controls
+	// near the screen edges don't trigger system gestures on the first swipe.
+	SDL_SetHint(SDL_HINT_IOS_HIDE_HOME_INDICATOR, "2");
+	SDL_AddEventWatch(Impl_iOSAppEventWatch, NULL);
 #endif
 
 #if defined(__ANDROID__)

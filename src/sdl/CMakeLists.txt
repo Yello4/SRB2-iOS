@@ -1,7 +1,12 @@
 # Declare SDL2 interface sources
 
+if("${SRB2_CONFIG_HWRENDER}" AND (SRB2_CONFIG_HAVE_GLES2 OR SRB2_CONFIG_HAVE_GLES))
+	target_sources(SRB2SDL2 PRIVATE ogl_es_sdl.c)
+else()
+	target_sources(SRB2SDL2 PRIVATE ogl_sdl.c)
+endif()
+
 target_sources(SRB2SDL2 PRIVATE
-	ogl_sdl.c
 	i_threads.c
 	i_net.c
 	i_system.c
@@ -233,9 +238,19 @@ if("${CMAKE_SYSTEM_NAME}" MATCHES Windows)
 endif()
 
 find_package(SDL2 CONFIG REQUIRED)
-find_package(SDL2 REQUIRED)
-if(TARGET SDL2main)
-	target_link_libraries(SRB2SDL2 PRIVATE SDL2main)
+if(SRB2_IOS)
+	# iOS: SDL2 is a static, CMake-installed build (see .github/workflows/ios.yml).
+	# Make sure SDL2::SDL2 exists even when only SDL2::SDL2-static was exported.
+	if(NOT TARGET SDL2::SDL2 AND TARGET SDL2::SDL2-static)
+		add_library(SDL2::SDL2 INTERFACE IMPORTED)
+		set_target_properties(SDL2::SDL2 PROPERTIES INTERFACE_LINK_LIBRARIES SDL2::SDL2-static)
+	endif()
+	# main() is provided by src/ios/ios_main.c, so SDL2main is not linked.
+else()
+	find_package(SDL2 REQUIRED)
+	if(TARGET SDL2main)
+		target_link_libraries(SRB2SDL2 PRIVATE SDL2main)
+	endif()
 endif()
 target_compile_definitions(SRB2SDL2 PRIVATE -DDIRECTFULLSCREEN -DHAVE_SDL)
 target_include_directories(SRB2SDL2 PRIVATE ${SDL2_INCLUDE_DIR})

@@ -45,6 +45,14 @@ set(CPACK_PACKAGE_INSTALL_DIRECTORY "CMake ${CMAKE_VERSION_MAJOR}.${CMAKE_VERSIO
 SET(CPACK_OUTPUT_FILE_PREFIX package)
 include(CPack)
 
+# iOS (unofficial port) - configure with -DCMAKE_SYSTEM_NAME=iOS
+if("${CMAKE_SYSTEM_NAME}" STREQUAL "iOS")
+	set(SRB2_IOS ON)
+	message(STATUS "Building the unofficial SRB2 iOS port")
+else()
+	set(SRB2_IOS OFF)
+endif()
+
 # Options
 if("${CMAKE_SYSTEM_NAME}" MATCHES Windows)
 	if(DEFINED VCPKG_TARGET_TRIPLET)
@@ -68,6 +76,15 @@ option(SRB2_CONFIG_HWRENDER "Enable hardware render (OpenGL) support" ON)
 option(SRB2_CONFIG_HAVE_GLES "Enable GLES1 OpenGL renderer" OFF)
 option(SRB2_CONFIG_HAVE_GLES2 "Enable GLES2 OpenGL renderer" ON)
 option(SRB2_CONFIG_USE_GME "Enable GME playback support" OFF)
+option(SRB2_CONFIG_TOUCHINPUTS "Enable the mobile port's on-screen touch controls (TOUCHINPUTS + NATIVESCREENRES)" ON)
+if(SRB2_IOS)
+	# curl is only used for the HTTP master server and HTTP add-on downloads.
+	# It is off by default on iOS (needs a TLS backend built for iOS).
+	set(SRB2_CONFIG_USE_CURL_DEFAULT OFF)
+else()
+	set(SRB2_CONFIG_USE_CURL_DEFAULT ON)
+endif()
+option(SRB2_CONFIG_USE_CURL "Enable libcurl (HTTP master server, HTTP downloads)" ${SRB2_CONFIG_USE_CURL_DEFAULT})
 option(SRB2_CONFIG_STATIC_OPENGL "Enable static linking GL (do not do this)" OFF)
 option(SRB2_CONFIG_ERRORMODE "Compile C code with warnings treated as errors." OFF)
 option(SRB2_CONFIG_DEBUGMODE "Compile with PARANOIA, ZDEBUG, RANGECHECK and PACKETDROP defined." OFF)
@@ -95,12 +112,18 @@ endif()
 
 find_package(ZLIB REQUIRED)
 find_package(PNG REQUIRED)
-find_package(CURL REQUIRED)
-find_package(libopenmpt QUIET)
-if("${SRB2_CONFIG_USE_GME}")
-	find_package(libgme QUIET)
+if(SRB2_CONFIG_USE_CURL)
+	find_package(CURL REQUIRED)
 endif()
-find_package(miniupnpc QUIET)
+if(NOT SRB2_IOS)
+	# Optional desktop extras. Never searched for on iOS, so a host
+	# (e.g. Homebrew) copy can't be picked up by accident.
+	find_package(libopenmpt QUIET)
+	if("${SRB2_CONFIG_USE_GME}")
+		find_package(libgme QUIET)
+	endif()
+	find_package(miniupnpc QUIET)
+endif()
 
 
 if(${PROJECT_SOURCE_DIR} MATCHES ${PROJECT_BINARY_DIR})

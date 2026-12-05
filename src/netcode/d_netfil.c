@@ -111,6 +111,7 @@ static pauseddownload_t *pauseddownload = NULL;
 
 file_download_t filedownload;
 
+#ifdef HAVE_CURL
 static CURL *http_handle;
 static CURLM *multi_handle;
 static UINT32 curl_dlnow;
@@ -121,6 +122,7 @@ static UINT32 curl_origfilesize;
 static UINT32 curl_origtotalfilesize;
 static char *curl_realname = NULL;
 static fileneeded_t *curl_curfile = NULL;
+#endif
 HTTP_login *curl_logins;
 
 luafiletransfer_t *luafiletransfers = NULL;
@@ -1622,6 +1624,7 @@ void Command_Downloads_f(void)
 		}
 }
 
+#ifdef HAVE_CURL
 static size_t curlwrite_data(void *ptr, size_t size, size_t nmemb, FILE *stream)
 {
     return fwrite(ptr, size, nmemb, stream);
@@ -1836,6 +1839,28 @@ void CURLGetFile(void)
 	filedownload.http_running = false;
 	I_unlock_mutex(downloadmutex);
 }
+#else // HAVE_CURL
+// Built without libcurl (e.g. the iOS port): HTTP add-on downloads are
+// unavailable, so fall back to the normal in-game file transfer.
+boolean CURLPrepareFile(const char* url, int dfilenum)
+{
+	(void)url;
+	(void)dfilenum;
+	filedownload.http_running = false;
+	filedownload.http_failed = true;
+	return false;
+}
+
+void CURLAbortFile(void)
+{
+	filedownload.http_running = false;
+}
+
+void CURLGetFile(void)
+{
+	filedownload.http_running = false;
+}
+#endif // HAVE_CURL
 
 HTTP_login *
 CURLGetLogin (const char *url, HTTP_login ***return_prev_next)
