@@ -1,0 +1,446 @@
+// SONIC ROBO BLAST 2
+//-----------------------------------------------------------------------------
+// Copyright (C) 2021-2024 by Sonic Team Junior.
+//
+// This program is free software distributed under the
+// terms of the GNU General Public License, version 2.
+// See the 'LICENSE' file for more details.
+//-----------------------------------------------------------------------------
+/// \file hw_shaders.h
+/// \brief Handles the shaders used by the game.
+
+#ifndef _HW_SHADERS_H_
+#define _HW_SHADERS_H_
+
+#include "../doomtype.h"
+
+// ================
+//  Vertex shaders
+// ================
+
+//
+// Generic vertex shader
+//
+#if 0 // star test
+#define GLSL_DEFAULT_VERTEX_SHADER \
+	"void main()\n" \
+	"{\n" \
+		"gl_Position = gl_ProjectionMatrix * gl_ModelViewMatrix * gl_Vertex;\n" \
+		"gl_FrontColor = gl_Color;\n" \
+		"gl_TexCoord[0].xy = gl_MultiTexCoord0.xy;\n" \
+		"gl_ClipVertex = gl_ModelViewMatrix * gl_Vertex;\n" \
+	"}\0"
+#endif
+// replicates the way fixed function lighting is used by the model lighting option,
+// stores the lighting result to gl_Color
+// (ambient lighting of 0.75 and diffuse lighting from above)
+#define GLSL_MODEL_VERTEX_SHADER \
+    "precision mediump float;\n" \
+    "attribute vec4 a_position;\n" \
+    "attribute vec3 a_normal;\n" \
+    "attribute vec4 a_color;\n" \
+    "attribute vec2 a_texCoord;\n" \
+		"attribute vec2 a_fademasktexcoord;\n" \
+    "uniform mat4 u_projectionMatrix;\n" \
+    "uniform mat4 u_modelViewMatrix;\n" \
+    "varying vec4 v_color;\n" \
+		"varying vec2 v_texcoord;\n" \
+		"varying vec2 v_fademasktexcoord;\n" \
+    "void main() {\n" \
+    "    #ifdef SRB2_MODEL_LIGHTING\n" \
+    "    vec3 lightDirection = vec3(0.0, 1.0, 0.0);\n" \
+    "    float nDotVP = max(dot(a_normal, lightDirection), 0.0);\n" \
+    "    float ambient = 0.75;\n" \
+    "    float diffuse = nDotVP;\n" \
+    "    float light = min(ambient + diffuse, 1.0);\n" \
+    "    v_color = vec4(light, light, light, 1.0);\n" \
+    "    #else\n" \
+    "    v_color = a_color;\n" \
+    "    #endif\n" \
+    "    gl_Position = u_projectionMatrix * u_modelViewMatrix * a_position;\n" \
+    "    v_texcoord = a_texCoord;\n" \
+		"    v_fademasktexcoord = vec2(a_fademasktexcoord.x, a_fademasktexcoord.y);\n" \
+    "}\0"
+
+
+// ==================
+//  Fragment shaders
+// ==================
+
+//
+// Generic fragment shader
+//
+#if 0 // star test
+#define GLSL_DEFAULT_FRAGMENT_SHADER \
+	"uniform sampler2D tex;\n" \
+	"uniform vec4 poly_color;\n" \
+	"void main(void) {\n" \
+		"gl_FragColor = texture2D(tex, gl_TexCoord[0].st) * poly_color;\n" \
+	"}\0"
+
+//
+// Software fragment shader
+//
+
+// Include GLSL_FLOOR_FUDGES or GLSL_WALL_FUDGES or define the fudges in shaders that use this macro.
+#define GLSL_DOOM_COLORMAP \
+	"float R_DoomColormap(float light, float z)\n" \
+	"{\n" \
+		"float lightnum = clamp(light / 17.0, 0.0, 15.0);\n" \
+		"float lightz = clamp(z / 16.0, 0.0, 127.0);\n" \
+		"float startmap = (15.0 - lightnum) * 4.0;\n" \
+		"float scale = 160.0 / (lightz + 1.0);\n" \
+		"float cap = (155.0 - light) * 0.26;\n" \
+		"return max(startmap * STARTMAP_FUDGE - scale * 0.5 * SCALE_FUDGE, cap);\n" \
+	"}\n"
+// lighting cap adjustment:
+// first num (155.0), increase to make it start to go dark sooner
+// second num (0.26), increase to make it go dark faster
+
+#define GLSL_DOOM_LIGHT_EQUATION \
+	"float R_DoomLightingEquation(float light)\n" \
+	"{\n" \
+		"float z = gl_FragCoord.z / gl_FragCoord.w;\n" \
+		"float colormap = floor(R_DoomColormap(light, z)) + 0.5;\n" \
+		"return clamp(colormap, 0.0, 31.0) / 32.0;\n" \
+	"}\n"
+
+#define GLSL_SOFTWARE_TINT_EQUATION \
+	"if (tint_color.a > 0.0) {\n" \
+		"float color_bright = sqrt((base_color.r * base_color.r) + (base_color.g * base_color.g) + (base_color.b * base_color.b));\n" \
+		"float strength = sqrt(tint_color.a);\n" \
+		"final_color.r = clamp((color_bright * (tint_color.r * strength)) + (base_color.r * (1.0 - strength)), 0.0, 1.0);\n" \
+		"final_color.g = clamp((color_bright * (tint_color.g * strength)) + (base_color.g * (1.0 - strength)), 0.0, 1.0);\n" \
+		"final_color.b = clamp((color_bright * (tint_color.b * strength)) + (base_color.b * (1.0 - strength)), 0.0, 1.0);\n" \
+	"}\n"
+
+#define GLSL_SOFTWARE_FADE_EQUATION \
+	"float darkness = R_DoomLightingEquation(lighting);\n" \
+	"if (fade_start != 0.0 || fade_end != 31.0) {\n" \
+		"float fs = fade_start / 31.0;\n" \
+		"float fe = fade_end / 31.0;\n" \
+		"float fd = fe - fs;\n" \
+		"darkness = clamp((darkness - fs) * (1.0 / fd), 0.0, 1.0);\n" \
+	"}\n" \
+	"final_color = mix(final_color, fade_color, darkness);\n"
+#endif
+#define GLSL_PALETTE_RENDERING \
+	"float tex_pal_idx = texture3D(palette_lookup_tex, vec3((texel * 63.0 + 0.5) / 64.0))[0] * 255.0;\n" \
+	"float z = gl_FragCoord.z / gl_FragCoord.w;\n" \
+	"float light_y = clamp(floor(R_DoomColormap(lighting, z)), 0.0, 31.0);\n" \
+	"vec2 lighttable_coord = vec2((tex_pal_idx + 0.5) / 256.0, (light_y + 0.5) / 32.0);\n" \
+	"vec4 final_color = texture2D(lighttable_tex, lighttable_coord);\n" \
+	"final_color.a = texel.a * poly_color.a;\n" \
+	"gl_FragColor = final_color;\n" \
+
+// hand tuned adjustments for light level calculation
+#define GLSL_FLOOR_FUDGES \
+	"#define STARTMAP_FUDGE 1.06\n" \
+	"#define SCALE_FUDGE 1.15\n"
+
+#define GLSL_WALL_FUDGES \
+	"#define STARTMAP_FUDGE 1.05\n" \
+	"#define SCALE_FUDGE 2.2\n"
+
+#define GLSL_FLOOR_FRAGMENT_SHADER \
+	GLSL_FLOOR_FUDGES \
+	GLSL_DEFAULT_FRAGMENT_SHADER
+
+#define GLSL_WALL_FRAGMENT_SHADER \
+	GLSL_WALL_FUDGES \
+	GLSL_DEFAULT_FRAGMENT_SHADER
+
+// same as above but multiplies results with the lighting value from the
+// accompanying vertex shader (stored in gl_Color) if model lighting is enabled
+#define GLSL_MODEL_FRAGMENT_SHADER \
+    "precision mediump float;\n" \
+    /* GLSL_WALL_FUDGES */ \
+    "#ifdef SRB2_PALETTE_RENDERING\n" \
+    "uniform sampler2D u_texture;\n" \
+    /*"uniform sampler3D palette_lookup_tex;\n"*/ /* Not supported in GLES 2.0 */ \
+    "uniform sampler2D u_lighttableTexture;\n" \
+    "uniform vec4 u_polyColor;\n" \
+    "uniform float u_lighting;\n" \
+    /* GLSL_DOOM_COLORMAP */ \
+    "varying vec4 v_color;\n" \
+    "varying vec2 v_texCoord;\n" \
+    "void main(void) {\n" \
+    "   vec4 texel = texture2D(u_texture, v_texCoord);\n" \
+    "   #ifdef SRB2_MODEL_LIGHTING\n" \
+    "   texel *= v_color;\n" \
+    "   #endif\n" \
+    /* GLSL_PALETTE_RENDERING */ \
+    "   gl_FragColor = texel * u_polyColor;\n" \
+    "}\n" \
+    "#else\n" \
+    "uniform sampler2D u_texture;\n" \
+    "uniform vec4 u_polyColor;\n" \
+    "uniform vec4 u_tintColor;\n" \
+    "uniform vec4 u_fadeColor;\n" \
+    "uniform float u_lighting;\n" \
+    "uniform float u_fadeStart;\n" \
+    "uniform float u_fadeEnd;\n" \
+    /* GLSL_DOOM_COLORMAP */ \
+    /* GLSL_DOOM_LIGHT_EQUATION */ \
+    "varying vec4 v_color;\n" \
+    "varying vec2 v_texCoord;\n" \
+    "void main(void) {\n" \
+    "   vec4 texel = texture2D(u_texture, v_texCoord);\n" \
+    "   vec4 base_color = texel * u_polyColor;\n" \
+    "   vec4 final_color = base_color;\n" \
+    /* GLSL_SOFTWARE_TINT_EQUATION */ \
+    "   final_color *= u_tintColor;\n" \
+    /* GLSL_SOFTWARE_FADE_EQUATION */ \
+    "   if (u_fadeStart < u_fadeEnd) {\n" \
+    "       float fade_factor = clamp((gl_FragCoord.z - u_fadeStart) / (u_fadeEnd - u_fadeStart), 0.0, 1.0);\n" \
+    "       final_color = mix(final_color, u_fadeColor, fade_factor);\n" \
+    "   }\n" \
+    "   #ifdef SRB2_MODEL_LIGHTING\n" \
+    "   final_color *= v_color;\n" \
+    "   #endif\n" \
+    "   final_color.a = texel.a * u_polyColor.a;\n" \
+    "   gl_FragColor = final_color;\n" \
+    "}\n" \
+    "#endif\0"
+
+
+//
+// Water surface shader
+//
+// Mostly guesstimated, rather than the rest being built off Software science.
+// Still needs to distort things underneath/around the water...
+//
+
+#define GLSL_WATER_TEXEL \
+	"float water_z = (gl_FragCoord.z / gl_FragCoord.w) / 2.0;\n" \
+	"float a = -pi * (water_z * freq) + (leveltime * speed);\n" \
+	"float sdistort = sin(a) * amp;\n" \
+	"float cdistort = cos(a) * amp;\n" \
+	"vec4 texel = texture2D(tex, vec2(gl_TexCoord[0].s - sdistort, gl_TexCoord[0].t - cdistort));\n"
+#if 0 // star test
+#define GLSL_WATER_FRAGMENT_SHADER \
+	GLSL_FLOOR_FUDGES \
+	"const float freq = 0.025;\n" \
+	"const float amp = 0.025;\n" \
+	"const float speed = 2.0;\n" \
+	"const float pi = 3.14159;\n" \
+	"#ifdef SRB2_PALETTE_RENDERING\n" \
+	"uniform sampler2D tex;\n" \
+	"uniform sampler3D palette_lookup_tex;\n" \
+	"uniform sampler2D lighttable_tex;\n" \
+	"uniform vec4 poly_color;\n" \
+	"uniform float lighting;\n" \
+	"uniform float leveltime;\n" \
+	GLSL_DOOM_COLORMAP \
+	"void main(void) {\n" \
+		GLSL_WATER_TEXEL \
+		GLSL_PALETTE_RENDERING \
+	"}\n" \
+	"#else\n" \
+	"uniform sampler2D tex;\n" \
+	"uniform vec4 poly_color;\n" \
+	"uniform vec4 tint_color;\n" \
+	"uniform vec4 fade_color;\n" \
+	"uniform float lighting;\n" \
+	"uniform float fade_start;\n" \
+	"uniform float fade_end;\n" \
+	"uniform float leveltime;\n" \
+	GLSL_DOOM_COLORMAP \
+	GLSL_DOOM_LIGHT_EQUATION \
+	"void main(void) {\n" \
+		GLSL_WATER_TEXEL \
+		"vec4 base_color = texel * poly_color;\n" \
+		"vec4 final_color = base_color;\n" \
+		GLSL_SOFTWARE_TINT_EQUATION \
+		GLSL_SOFTWARE_FADE_EQUATION \
+		"final_color.a = texel.a * poly_color.a;\n" \
+		"gl_FragColor = final_color;\n" \
+	"}\n" \
+	"#endif\0"
+
+//
+// Fog block shader
+//
+// Alpha of the planes themselves are still slightly off -- see HWR_FogBlockAlpha
+//
+
+// The floor fudges are used, but should the wall fudges be used instead? or something inbetween?
+// or separate values for floors and walls? (need to change more than this shader for that)
+#define GLSL_FOG_FRAGMENT_SHADER \
+	GLSL_FLOOR_FUDGES \
+	"uniform vec4 tint_color;\n" \
+	"uniform vec4 fade_color;\n" \
+	"uniform float lighting;\n" \
+	"uniform float fade_start;\n" \
+	"uniform float fade_end;\n" \
+	GLSL_DOOM_COLORMAP \
+	GLSL_DOOM_LIGHT_EQUATION \
+	"void main(void) {\n" \
+		"vec4 base_color = gl_Color;\n" \
+		"vec4 final_color = base_color;\n" \
+		GLSL_SOFTWARE_TINT_EQUATION \
+		GLSL_SOFTWARE_FADE_EQUATION \
+		"gl_FragColor = final_color;\n" \
+	"}\0"
+
+//
+// Sky fragment shader
+// Modulates poly_color with gl_Color
+//
+#define GLSL_SKY_FRAGMENT_SHADER \
+	"uniform sampler2D tex;\n" \
+	"uniform vec4 poly_color;\n" \
+	"void main(void) {\n" \
+		"gl_FragColor = texture2D(tex, gl_TexCoord[0].st) * gl_Color * poly_color;\n" \
+	"}\0"
+#endif
+// Shader for the palette rendering postprocess step
+#define GLSL_PALETTE_POSTPROCESS_FRAGMENT_SHADER \
+    "precision mediump float;\n" \
+    "uniform sampler2D tex;\n" \
+    "uniform sampler2D palette_lookup_tex;\n" /* instead of sampler3D */ \
+    "uniform sampler2D palette_tex;\n"        /* instead of sampler1D */ \
+    "varying vec2 v_texcoord;\n" \
+    "void main(void) {\n" \
+        "vec4 texel = texture2D(tex, v_texcoord);\n" \
+        "vec2 lookup_coord = (texel.rg * 63.0 + 0.5) / 64.0;\n" \
+        "float tex_pal_idx = texture2D(palette_lookup_tex, lookup_coord).r * 255.0;\n" \
+        "vec2 palette_uv = vec2((tex_pal_idx + 0.5) / 256.0, 0.5);\n" \
+        "vec4 final_color = texture2D(palette_tex, palette_uv);\n" \
+        "gl_FragColor = final_color;\n" \
+    "}\0"
+
+// Applies a palettized colormap fade to tex
+#define GLSL_UI_COLORMAP_FADE_FRAGMENT_SHADER \
+    "precision mediump float;\n" \
+    "uniform sampler2D tex;\n" \
+    "uniform float lighting;\n" \
+    "uniform sampler2D palette_lookup_tex;\n" /* faked 3D */ \
+    "uniform sampler2D lighttable_tex;\n" \
+    "varying vec2 v_texcoord;\n" \
+    "void main(void) {\n" \
+        "vec4 texel = texture2D(tex, v_texcoord);\n" \
+        "vec2 lookup_coord = (texel.rg * 63.0 + 0.5) / 64.0;\n" \
+        "float tex_pal_idx = texture2D(palette_lookup_tex, lookup_coord).r * 255.0;\n" \
+        "vec2 lighttable_coord = vec2((tex_pal_idx + 0.5) / 256.0, (lighting + 0.5) / 32.0);\n" \
+        "gl_FragColor = texture2D(lighttable_tex, lighttable_coord);\n" \
+    "}\0"
+
+// For wipes that use additive and subtractive blending.
+// alpha_factor = 31 * 8 / 10 = 24.8
+// Calculated based on the use of the "fade" variable from the GETCOLOR macro
+// in r_data.c:R_CreateFadeColormaps.
+// However this value created some ugliness in fades to white (special stage entry)
+// while palette rendering is enabled, so I raised the value just a bit.
+#define GLSL_UI_TINTED_WIPE_FRAGMENT_SHADER \
+    "precision mediump float;\n" \
+    "uniform sampler2D tex;\n" \
+    "uniform vec4 poly_color;\n" \
+    "const float alpha_factor = 24.875;\n" \
+    "varying vec2 v_texcoord;\n" \
+    "void main(void) {\n" \
+        "vec4 texel = texture2D(tex, v_texcoord);\n" \
+        "vec4 final_color = poly_color;\n" \
+        "float alpha = texel.a;\n" \
+        "if (final_color.a >= 0.5)\n" \
+            "alpha = 1.0 - alpha;\n" \
+        "alpha *= alpha_factor;\n" \
+        "final_color *= alpha;\n" \
+        "final_color.a = 1.0;\n" \
+        "gl_FragColor = final_color;\n" \
+    "}\0"
+
+//
+// Generic vertex shader
+//
+
+#define GLSL_FALLBACK_VERTEX_SHADER \
+	"#version 100\n" \
+	"attribute vec3 a_position;\n" \
+	"attribute vec2 a_texcoord;\n" \
+	"attribute vec2 a_fademasktexcoord;\n" \
+	"attribute vec3 a_normal;\n" \
+	"attribute vec4 a_colors;\n" \
+	"varying vec2 v_texcoord;\n" \
+	"varying vec2 v_fademasktexcoord;\n" \
+	"varying vec3 v_normal;\n" \
+	"varying vec4 v_colors;\n" \
+	"uniform mat4 u_model;\n" \
+	"uniform mat4 u_view;\n" \
+	"uniform mat4 u_projection;\n" \
+	"void main()\n" \
+	"{\n" \
+		"gl_Position = u_projection * u_view * u_model * vec4(a_position, 1.0);\n" \
+		"v_texcoord = vec2(a_texcoord.x, a_texcoord.y);\n" \
+		"v_fademasktexcoord = vec2(a_fademasktexcoord.x, a_fademasktexcoord.y);\n" \
+		"v_normal = a_normal;\n" \
+		"v_colors = a_colors;\n" \
+	"}\0"
+
+//
+// Generic fragment shader
+//
+
+#define GLSL_FALLBACK_FRAGMENT_SHADER \
+	"#version 100\n" \
+	"precision mediump float;\n" \
+	"varying vec2 v_texcoord;\n" \
+	"varying vec3 v_normal;\n" \
+	"varying vec4 v_colors;\n" \
+	"uniform sampler2D t_texsampler;\n" \
+	"uniform vec4 poly_color;\n" \
+	"void main(void) {\n" \
+		"gl_FragColor = texture2D(t_texsampler, v_texcoord) * poly_color;\n" \
+	"}\0"
+
+//
+// Software fragment shader
+//
+#if 0 // star test
+#define GLSL_SOFTWARE_FADE_EQUATION \
+	"float darkness = R_DoomLightingEquation(lighting);\n" \
+	"if (fade_start != 0.0 || fade_end != 31.0) {\n" \
+		"float fs = fade_start / 31.0;\n" \
+		"float fe = fade_end / 31.0;\n" \
+		"float fd = fe - fs;\n" \
+		"darkness = clamp((darkness - fs) * (1.0 / fd), 0.0, 1.0);\n" \
+	"}\n" \
+	"final_color = mix(final_color, fade_color, darkness);\n"
+#endif
+// same as above but multiplies results with the lighting value from the
+// accompanying vertex shader (stored in gl_Color)
+#define GLSL_SOFTWARE_MODEL_LIGHTING_FRAGMENT_SHADER \
+	"uniform sampler2D tex;\n" \
+	"uniform vec4 poly_color;\n" \
+	"uniform vec4 tint_color;\n" \
+	"uniform vec4 fade_color;\n" \
+	"uniform float lighting;\n" \
+	"uniform float fade_start;\n" \
+	"uniform float fade_end;\n" \
+	GLSL_DOOM_COLORMAP \
+	GLSL_DOOM_LIGHT_EQUATION \
+	"void main(void) {\n" \
+		"vec4 texel = texture2D(tex, gl_TexCoord[0].st);\n" \
+		"vec4 base_color = texel * poly_color;\n" \
+		"vec4 final_color = base_color;\n" \
+		GLSL_SOFTWARE_TINT_EQUATION \
+		GLSL_SOFTWARE_FADE_EQUATION \
+		"final_color *= gl_Color;\n" \
+		"final_color.a = texel.a * poly_color.a;\n" \
+		"gl_FragColor = final_color;\n" \
+	"}\0"
+
+//
+// Sky fragment shader
+// Modulates poly_color with gl_Color
+//
+#if 0 // star test
+#define GLSL_SKY_FRAGMENT_SHADER \
+	"uniform sampler2D tex;\n" \
+	"uniform vec4 poly_color;\n" \
+	"void main(void) {\n" \
+		"gl_FragColor = texture2D(tex, gl_TexCoord[0].st) * gl_Color * poly_color;\n" \
+	"}\0"
+
+#endif
+#endif
