@@ -27,7 +27,7 @@ through SDL.
 
 The bundle id is a placeholder, `org.srb2.ios.unofficial`. AltStore and
 Sideloadly usually rewrite it for free Apple IDs. To change it, edit
-`SRB2_IOS_BUNDLE_ID` in `src/ios/CMakeLists.txt` or pass
+`SRB2_IOS_BUNDLE_ID` in `src/ios/ios.cmake` or pass
 `SRB2_IOS_BUNDLE_ID=com.you.srb2` to `ios/build-app.sh`.
 
 ## Where your files are (Files app)
@@ -120,7 +120,7 @@ ios/build-app.sh build-deps/prefix dist build-assets
 ```
 
 The iOS target is plain CMake (`-DCMAKE_SYSTEM_NAME=iOS`), see
-`src/ios/CMakeLists.txt`. You can also generate an Xcode project with
+`src/ios/ios.cmake`. You can also generate an Xcode project with
 `-G Xcode` using the same cache variables as `ios/build-app.sh`.
 
 ### Desktop (Linux) build of the same code
