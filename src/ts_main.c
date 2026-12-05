@@ -1283,6 +1283,36 @@ void TS_BuildPreset(touchconfig_t *controls, touchconfigstatus_t *status,
 		controls[GC_TOSSFLAG].hidden = true;
 	}
 
+	// iOS: Custom Action 1-3 (C1 C2 C3), a row on the right side above Jump/Spin
+	{
+		fixed_t ctop = controls[GC_JUMP].y;
+		fixed_t cright = controls[GC_JUMP].x + controls[GC_JUMP].w;
+		fixed_t cw = SCALECOORD(28 * FRACUNIT);
+		fixed_t ch = SCALECOORD(22 * FRACUNIT);
+		fixed_t cgap = SCALECOORD(4 * FRACUNIT);
+		INT32 c;
+
+		if (status->ringslinger)
+		{
+			if (!controls[GC_FIRE].hidden && controls[GC_FIRE].y < ctop)
+				ctop = controls[GC_FIRE].y;
+			if (!controls[GC_FIRENORMAL].hidden && controls[GC_FIRENORMAL].y < ctop)
+				ctop = controls[GC_FIRENORMAL].y;
+			if (!controls[GC_TOSSFLAG].hidden && controls[GC_TOSSFLAG].y < ctop)
+				ctop = controls[GC_TOSSFLAG].y;
+		}
+
+		for (c = 0; c < 3; c++)
+		{
+			touchconfig_t *cb = &controls[GC_CUSTOM3 - c];
+			cb->w = cw;
+			cb->h = ch;
+			cb->x = cright - cw - (c * (cw + cgap));
+			cb->y = ctop - ch - (cgap * 2);
+			cb->hidden = false;
+		}
+	}
+
 	//
 	// Non-control buttons
 	//
