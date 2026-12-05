@@ -70,7 +70,7 @@ consvar_t cv_showfingers = CVAR_INIT ("showfingers", "Off", CV_SAVE, CV_OnOff, N
 void (*touch_fingerhandler)(touchfinger_t *, event_t *) = NULL;
 
 // Touch screen settings
-touchmovementstyle_e touch_movementstyle;
+touchmovementstyle_e touch_movementstyle = tms_dpad;
 touchpreset_e touch_preset;
 boolean touch_camera;
 INT32 touch_corners;
@@ -90,7 +90,7 @@ static CV_PossibleValue_t touchpreset_cons_t[] = {
 #define TOUCHCVARFLAGS (CV_SAVE | CV_CALL | CV_NOINIT)
 
 consvar_t cv_touchinputs = CVAR_INIT ("touch_inputs", "On", TOUCHCVARFLAGS, CV_YesNo, TS_UpdateControls);
-consvar_t cv_touchstyle = CVAR_INIT ("touch_movementstyle", "Joystick", TOUCHCVARFLAGS, touchstyle_cons_t, TS_UpdateControls);
+consvar_t cv_touchstyle = CVAR_INIT ("touch_movementstyle", "D-Pad", TOUCHCVARFLAGS, touchstyle_cons_t, TS_UpdateControls);
 consvar_t cv_touchpreset = CVAR_INIT ("touch_preset", "Default", TOUCHCVARFLAGS, touchpreset_cons_t, TS_PresetChanged);
 consvar_t cv_touchlayout = CVAR_INIT ("touch_layout", "None", TOUCHCVARFLAGS, NULL, TS_LoadLayoutFromCVar);
 consvar_t cv_touchcamera = CVAR_INIT ("touch_camera", "On", TOUCHCVARFLAGS, CV_OnOff, TS_UpdateControls);

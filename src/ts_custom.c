@@ -409,7 +409,7 @@ touchconfigstatus_t usertouchconfigstatus;
 
 void TS_BuildLayoutFromPreset(touchlayout_t *layout)
 {
-	TS_BuildPreset(layout->config, &usertouchconfigstatus, tms_joystick, TS_GetDefaultScale(), false, layout->widescreen);
+	TS_BuildPreset(layout->config, &usertouchconfigstatus, tms_dpad, TS_GetDefaultScale(), false, layout->widescreen);
 
 	// Position joystick, weapon buttons, etc.
 	TS_PositionExtraUserButtons();
