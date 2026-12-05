@@ -59,6 +59,15 @@
 
 #include "../doomdef.h"
 
+// The mobile port's video flow: the window and SDL renderer are created in
+// Impl_InitVideoSubSystem() before the renderer is chosen, and the render
+// context is rebuilt on mode/renderer changes. The Android port only uses it
+// on Android; the iOS port needs it too (VID_StartupOpenGL expects a window).
+// SRB2_MOBILE_VIDEO_FLOW enables it on desktop builds for testing.
+#if defined(__ANDROID__) || defined(__IPHONEOS__) || defined(SRB2_MOBILE_VIDEO_FLOW)
+#define MOBILE_VIDEO_FLOW
+#endif
+
 #ifdef _WIN32
 #include "SDL_syswm.h"
 #endif
@@ -374,7 +383,7 @@ static SDL_bool Impl_RenderContextDestroy(void)
 
 		HWR_Startup();
 
-#if defined(__ANDROID__)
+#if defined(MOBILE_VIDEO_FLOW)
 		if (vid.glstate == VID_GL_LIBRARY_LOADED)
 			HWR_MakeScreenFinalTexture();
 #endif
@@ -2070,7 +2079,7 @@ INT32 VID_CheckRenderer(void)
 #if 1
 	// STAR NOTE: hi
 	boolean contextcreated = false;
-#if defined(__ANDROID__)
+#if defined(MOBILE_VIDEO_FLOW)
 	boolean modechanged = (renderinit == SDL_FALSE || vid.width != realwidth || vid.height != realheight);
 #endif
 #endif
@@ -2113,7 +2122,7 @@ INT32 VID_CheckRenderer(void)
 #endif
 
 		// STAR NOTE: hi
-#if !defined(__ANDROID__)
+#if !defined(MOBILE_VIDEO_FLOW)
 		if (rendererchanged && !contextcreated)
 			Impl_RenderContextCreate();
 #endif
@@ -2132,7 +2141,7 @@ INT32 VID_CheckRenderer(void)
 
 #if 1
 	// STAR NOTE: break away
-#if defined(__ANDROID__)
+#if defined(MOBILE_VIDEO_FLOW)
 	if (modechanged || rendererchanged)
 #if 0
 		Impl_RenderContextReset();
@@ -2473,7 +2482,7 @@ void Impl_InitVideoSubSystem(void)
 	SDL_AddEventWatch(Impl_iOSAppEventWatch, NULL);
 #endif
 
-#if defined(__ANDROID__)
+#if defined(MOBILE_VIDEO_FLOW)
 	// render_none means the current renderer is undetermined, so we only use SDL's renderer and texture
 	vid.width = BASEVIDWIDTH;
 	vid.height = BASEVIDHEIGHT;
@@ -2676,7 +2685,7 @@ void VID_StartupOpenGL(void)
 	if (vid.glstate == VID_GL_LIBRARY_LOADED)
 		return;
 
-#if defined(__ANDROID__)
+#if defined(MOBILE_VIDEO_FLOW)
 	// Force PO2-sized textures on mobile GPUs
 	gl_powersoftwo = true;
 #endif
@@ -2729,13 +2738,28 @@ void VID_StartupOpenGL(void)
 	HWD.pfnDeleteModelData  = hwSym("DeleteModelData",NULL);
 #endif
 
+#if defined(MOBILE_VIDEO_FLOW)
+	// The window already exists (Impl_InitVideoSubSystem). Make sure the
+	// game's own GL context exists and is current before the backend queries
+	// GL_VERSION / loads functions; otherwise glGetString returns NULL.
+	if (window != NULL && sdlglcontext == NULL)
+	{
+		sdlglcontext = SDL_GL_CreateContext(window);
+		if (sdlglcontext == NULL)
+			CONS_Alert(CONS_ERROR, "Couldn't create OpenGL context: %s\n", SDL_GetError());
+	}
+	if (window != NULL && sdlglcontext != NULL)
+		SDL_GL_MakeCurrent(window, sdlglcontext);
+#endif
+
 	if (GLBackend_Init())
 		vid.glstate = VID_GL_LIBRARY_LOADED;
 	else
 	{
 		vid.glstate = VID_GL_LIBRARY_ERROR;
 
-		CV_StealthSet(&cv_renderer, "Software");
+		if (cv_renderer.string) // not registered yet during early startup
+			CV_StealthSet(&cv_renderer, "Software");
 		rendermode = render_soft;
 
 		if (setrenderneeded)

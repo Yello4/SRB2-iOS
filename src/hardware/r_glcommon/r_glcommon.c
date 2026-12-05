@@ -749,6 +749,13 @@ boolean GLBackend_InitContext(void)
 		gl_renderer = pglGetString(GL_RENDERER);
 		gl_extensions = pglGetString(GL_EXTENSIONS);
 
+		if (gl_version == NULL || gl_renderer == NULL)
+		{
+			// No current context: fall back to Software instead of crashing.
+			GL_MSG_Warning("GLBackend_InitContext: no current OpenGL context\n");
+			return false;
+		}
+
 		GL_DBG_Printf("OpenGL Version: %s\n", gl_version);
 		GL_DBG_Printf("GPU: %s\n", gl_renderer);
 		GL_DBG_Printf("Extensions: %s\n", gl_extensions);

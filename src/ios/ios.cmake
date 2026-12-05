@@ -1,5 +1,8 @@
 # Unofficial SRB2 iOS port - target configuration.
-# Included from src/CMakeLists.txt when CMAKE_SYSTEM_NAME is iOS.
+# include()d (not add_subdirectory) from src/CMakeLists.txt when
+# CMAKE_SYSTEM_NAME is iOS, so it runs in the directory that creates SRB2SDL2
+# (required for add_custom_command(TARGET ... POST_BUILD)).
+set(SRB2_IOS_DIR "${CMAKE_CURRENT_LIST_DIR}")
 
 set(SRB2_IOS_BUNDLE_ID "org.srb2.ios.unofficial" CACHE STRING
 	"CFBundleIdentifier of SRB2.app (placeholder; sideloading tools usually rewrite it)")
@@ -15,8 +18,8 @@ if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
 endif()
 
 target_sources(SRB2SDL2 PRIVATE
-	ios_main.c
-	i_ios.c
+	"${SRB2_IOS_DIR}/ios_main.c"
+	"${SRB2_IOS_DIR}/i_ios.c"
 )
 
 target_compile_definitions(SRB2SDL2 PRIVATE
@@ -27,7 +30,7 @@ target_compile_definitions(SRB2SDL2 PRIVATE
 )
 
 # <GLES2/gl2.h> -> <OpenGLES/ES2/gl.h> shims
-target_include_directories(SRB2SDL2 BEFORE PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_include_directories(SRB2SDL2 BEFORE PRIVATE "${SRB2_IOS_DIR}/include")
 if(SRB2_IOS_DEPS_DIR)
 	target_include_directories(SRB2SDL2 PRIVATE "${SRB2_IOS_DEPS_DIR}/include/SDL2" "${SRB2_IOS_DEPS_DIR}/include")
 endif()
@@ -48,14 +51,14 @@ endif()
 # Info.plist (Files app sharing, landscape, launch screen, ...)
 set(SRB2_IOS_VERSION "${SRB2_VERSION}")
 configure_file(
-	"${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in"
-	"${CMAKE_CURRENT_BINARY_DIR}/Info.plist"
+	"${SRB2_IOS_DIR}/Info.plist.in"
+	"${CMAKE_CURRENT_BINARY_DIR}/ios/Info.plist"
 	@ONLY
 )
 
 set_target_properties(SRB2SDL2 PROPERTIES
 	MACOSX_BUNDLE TRUE
-	MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_BINARY_DIR}/Info.plist"
+	MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_BINARY_DIR}/ios/Info.plist"
 	MACOSX_BUNDLE_GUI_IDENTIFIER "${SRB2_IOS_BUNDLE_ID}"
 	XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "${SRB2_IOS_BUNDLE_ID}"
 	XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET "${CMAKE_OSX_DEPLOYMENT_TARGET}"

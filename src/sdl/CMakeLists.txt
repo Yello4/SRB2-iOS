@@ -335,7 +335,10 @@ else()
 endif()
 
 #### Installation ####
-if("${CMAKE_SYSTEM_NAME}" MATCHES Darwin)
+if(SRB2_IOS)
+	# iOS: the .app is packaged by ios/build-app.sh, not by cmake --install
+	install(TARGETS SRB2SDL2 BUNDLE DESTINATION .)
+elseif("${CMAKE_SYSTEM_NAME}" MATCHES Darwin)
 	install(TARGETS SRB2SDL2
 		BUNDLE DESTINATION .
 	)

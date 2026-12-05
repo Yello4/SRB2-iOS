@@ -235,9 +235,17 @@ if(SRB2_CONFIG_TOUCHINPUTS)
 	target_compile_definitions(SRB2SDL2 PRIVATE -DTOUCHINPUTS -DNATIVESCREENRES)
 endif()
 
+# Desktop only: use the Android/iOS window + render-context flow in
+# sdl/i_video.c (always on for Android and iOS). The fork's desktop flow does
+# not create a window before starting OpenGL ES, so this is the one to test.
+option(SRB2_CONFIG_MOBILE_VIDEO_FLOW "Use the mobile window/render-context flow on desktop" ON)
+if(SRB2_CONFIG_MOBILE_VIDEO_FLOW AND NOT SRB2_IOS)
+	target_compile_definitions(SRB2SDL2 PRIVATE -DSRB2_MOBILE_VIDEO_FLOW)
+endif()
+
 # Unofficial iOS port
 if(SRB2_IOS)
-	add_subdirectory(ios)
+	include(ios/ios.cmake)
 endif()
 
 # Targets
