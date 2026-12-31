@@ -54,6 +54,12 @@ boolean GLBackend_Init(void)
 	if (!GLBackend_InitContext())
 		return false;
 
+#ifdef HAVE_GL_FRAMEBUFFER
+	// Remember which framebuffer is on screen before anything rebinds it
+	// (non-zero on iOS, see DefaultFramebufferObject).
+	GLFramebuffer_SetDefault();
+#endif
+
 	return GLBackend_LoadFunctions();
 }
 

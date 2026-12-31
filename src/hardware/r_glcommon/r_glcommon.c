@@ -76,6 +76,12 @@ GLuint FramebufferObject, FramebufferTexture;
 GLuint RenderbufferObject, RenderbufferDepthBits;
 GLboolean FramebufferEnabled = GL_FALSE, RenderToFramebuffer = GL_FALSE;
 
+// The framebuffer that is shown on screen. It is 0 on desktop GL, Android and
+// most EGL platforms, but on iOS there is no framebuffer 0: SDL's UIKit view
+// renders into its own framebuffer object, so binding 0 there draws nowhere.
+// Read from the context once it is current (GLFramebuffer_SetDefault).
+GLuint DefaultFramebufferObject = 0;
+
 static GLuint LastRenderbufferDepthBits;
 
 GLenum RenderbufferFormats[NumRenderbufferFormats] =
@@ -1251,7 +1257,7 @@ void GLFramebuffer_Delete(void)
 		return;
 
 	// Unbind the framebuffer and renderbuffer
-	pglBindFramebuffer(GL_FRAMEBUFFER, 0);
+	pglBindFramebuffer(GL_FRAMEBUFFER, DefaultFramebufferObject);
 	pglBindRenderbuffer(GL_RENDERBUFFER, 0);
 
 	if (FramebufferObject)
@@ -1350,7 +1356,7 @@ void GLFramebuffer_GenerateAttachments(void)
 	}
 
 	// Unbind the framebuffer
-	pglBindFramebuffer(GL_FRAMEBUFFER, 0);
+	pglBindFramebuffer(GL_FRAMEBUFFER, DefaultFramebufferObject);
 }
 
 void GLFramebuffer_DeleteAttachments(void)
@@ -1359,7 +1365,7 @@ void GLFramebuffer_DeleteAttachments(void)
 		return;
 
 	// Unbind the framebuffer and renderbuffer
-	pglBindFramebuffer(GL_FRAMEBUFFER, 0);
+	pglBindFramebuffer(GL_FRAMEBUFFER, DefaultFramebufferObject);
 	pglBindRenderbuffer(GL_RENDERBUFFER, 0);
 
 	if (FramebufferTexture)
@@ -1403,8 +1409,17 @@ void GLFramebuffer_Disable(void)
 	if (!GLExtension_framebuffer_object)
 		return;
 
-	pglBindFramebuffer(GL_FRAMEBUFFER, 0);
+	pglBindFramebuffer(GL_FRAMEBUFFER, DefaultFramebufferObject);
 	pglBindRenderbuffer(GL_RENDERBUFFER, 0);
+}
+
+void GLFramebuffer_SetDefault(void)
+{
+	GLint fbo = 0;
+	pglGetIntegerv(GL_FRAMEBUFFER_BINDING, &fbo);
+	DefaultFramebufferObject = (fbo > 0) ? (GLuint)fbo : 0;
+	if (DefaultFramebufferObject)
+		GL_DBG_Printf("GLFramebuffer_SetDefault: default framebuffer is %u\n", DefaultFramebufferObject);
 }
 
 void GLFramebuffer_SetDepth(INT32 depth)
@@ -1587,8 +1602,8 @@ boolean GLExtension_LoadFunctions(void)
 	{
 		const char *list[] =
 		{
-#if 1
-			"TexImage3D",
+#ifndef HAVE_GLES2
+			"TexImage3D", // not in OpenGL ES 2.0, and not needed by the GLES2 backend
 #endif
 			"ActiveTexture",
 #ifndef HAVE_GLES2

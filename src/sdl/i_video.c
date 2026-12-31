@@ -309,7 +309,20 @@ static SDL_bool Impl_RenderContextCreate(void)
 #endif
 	}
 
-	if (!renderer)
+#if defined(MOBILE_VIDEO_FLOW) && defined(HWRENDER)
+	// The SDL renderer is only used by the Software renderer (and the splash
+	// screen / loading bar, which run in Software mode). Don't keep one around
+	// while OpenGL draws: on iOS every GL context owns its own UIKit view, and
+	// the most recently created one becomes the window's visible view. With a
+	// renderer re-created after the game's context, the game drew into a view
+	// that was no longer on screen (black screen with audio). Destroying the
+	// renderer detaches its view and puts the game's GL view back on screen.
+	SDL_bool wantsdlrenderer = !(rendermode == render_opengl && vid.glstate != VID_GL_LIBRARY_ERROR);
+#else
+	SDL_bool wantsdlrenderer = SDL_TRUE;
+#endif
+
+	if (!renderer && wantsdlrenderer)
 		renderer = SDL_CreateRenderer(window, -1, flags);
 
 #if 0
@@ -369,8 +382,11 @@ static SDL_bool Impl_RenderContextDestroy(void)
 		bufSurface = NULL;
 	}
 
-	SDL_RenderClear(renderer);
-	SDL_RenderSetLogicalSize(renderer, realwidth, realheight);
+	if (renderer)
+	{
+		SDL_RenderClear(renderer);
+		SDL_RenderSetLogicalSize(renderer, realwidth, realheight);
+	}
 
 #ifdef HWRENDER
 	if (rendermode == render_opengl)

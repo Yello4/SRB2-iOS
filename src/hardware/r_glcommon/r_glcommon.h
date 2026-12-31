@@ -477,6 +477,7 @@ void GLFramebuffer_Enable(void);
 void GLFramebuffer_Disable(void);
 
 void GLFramebuffer_SetDepth(INT32 depth);
+void GLFramebuffer_SetDefault(void);
 #endif
 
 void GLModel_GenerateVBOs(model_t *model);
@@ -549,6 +550,11 @@ boolean GLExtension_LoadFunctions(void);
 #define sky_vbo_x (GLExtension_vertex_buffer_object ? &NULL_VBO_VERTEX->x : &sky->data[0].x)
 #define sky_vbo_u (GLExtension_vertex_buffer_object ? &NULL_VBO_VERTEX->u : &sky->data[0].u)
 #define sky_vbo_r (GLExtension_vertex_buffer_object ? &NULL_VBO_VERTEX->r : &sky->data[0].r)
+
+/* GL_FRAMEBUFFER_BINDING (OpenGL ES 2.0 / ARB_framebuffer_object) */
+#ifndef GL_FRAMEBUFFER_BINDING
+#define GL_FRAMEBUFFER_BINDING 0x8CA6
+#endif
 
 /* 1.2 Parms */
 /* GL_CLAMP_TO_EDGE_EXT */
@@ -727,6 +733,7 @@ extern LTListItem *LightTablesHead;
 extern GLuint FramebufferObject, FramebufferTexture;
 extern GLuint RenderbufferObject, RenderbufferDepthBits;
 extern GLboolean FramebufferEnabled, RenderToFramebuffer;
+extern GLuint DefaultFramebufferObject;
 
 #define NumRenderbufferFormats 5
 extern GLenum RenderbufferFormats[NumRenderbufferFormats];
