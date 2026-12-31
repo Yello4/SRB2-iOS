@@ -370,7 +370,10 @@ static void DrawInputButton(touchconfig_t *config, INT32 gctype, const char *str
 			strwidth = ((V_ThinStringWidth(keystr, strflags) * vid.dup) * FRACUNIT) + thinoffs;
 
 			// Still too long? Draw abbreviated name
-			if (((strwidth+2) >= w) && (!optkeystr))
+			// (only when the button has one: GC_RECORDGIF and buttons
+			// without an entry in touchbuttonnames have no short name, and
+			// V_StringWidth(NULL) crashed the game on entering a level).
+			if (((strwidth+2) >= w) && (!optkeystr) && (control->tinyname != NULL))
 			{
 				keystr = control->tinyname;
 				strwidth = V_StringWidth(keystr, strflags) * FRACUNIT;

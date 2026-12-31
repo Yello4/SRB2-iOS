@@ -1017,7 +1017,7 @@ static touchbuttonname_t touchbuttonnames[] = {
 	{GC_CONSOLE, "CONSOLE", "CON"},
 	{GC_SYSTEMMENU, "MENU", "MNU"},
 	{GC_SCREENSHOT, "SCRCAP", "SCR"},
-	{GC_RECORDGIF, "REC", NULL},
+	{GC_RECORDGIF, "REC", "REC"},
 	{GC_VIEWPOINTNEXT, "NEXT VIEW", "V.NTX"},
 	{GC_VIEWPOINTPREV, "PREV VIEW", "V.PRV"},
 	{GC_CUSTOM1, "CUSTOM1", "C1"},
