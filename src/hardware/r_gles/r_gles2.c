@@ -65,7 +65,7 @@ boolean GLBackend_LoadFunctions(void)
 
 	GETOPENGLFUNC(ClearDepthf)
 	GETOPENGLFUNC(DepthRangef)
-    GETOPENGLFUNC(TexImage3D)
+	GETOPENGLFUNCTRY(TexImage3D) // GLES 3.0 only; unused by the GLES2 backend
 
 	Shader_LoadFunctions();
 	Shader_CleanPrograms();
@@ -1860,32 +1860,26 @@ EXPORT void HWRAPI(ClearLightTables) (void)
 
 EXPORT void HWRAPI(SetScreenPalette) (RGBA_t *palette)
 {
-#if 0
-	(void)palette;
-	return;
-#else
-	// STAR NOTE: testing purposes
-	#if 0
-		#include "SDL_opengl.h"
-	#else
-		#define GL_TEXTURE_1D 0x0DE0
-	#endif
-
+	// OpenGL ES 2.0 has no 1D textures (and no glTexImage1D: on iOS the
+	// function pointer is NULL, which crashed HWR_Startup right after the
+	// shaders were compiled). Store the palette as a 256x1 2D texture instead,
+	// which is what the GLES2 palette postprocess shader samples (sampler2D).
 	if (memcmp(screenPalette, palette, sizeof(screenPalette)))
 	{
 		memcpy(screenPalette, palette, sizeof(screenPalette));
 		if (!screenPaletteTex)
 			pglGenTextures(1, &screenPaletteTex);
 		pglActiveTexture(GL_TEXTURE2);
-#if 1
-		pglBindTexture(GL_TEXTURE_1D, screenPaletteTex);
-		pglTexParameteri(GL_TEXTURE_1D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-		pglTexParameteri(GL_TEXTURE_1D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-		pglTexImage1D(GL_TEXTURE_1D, 0, GL_RGBA, 256, 0, GL_RGBA, GL_UNSIGNED_BYTE, palette);
-#endif
+		pglBindTexture(GL_TEXTURE_2D, screenPaletteTex);
+		pglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+		pglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+		pglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+		pglTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+		pglTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 256, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, palette);
 		pglActiveTexture(GL_TEXTURE0);
+		// leave texture unit 0 as the rest of the backend expects it
+		pglBindTexture(GL_TEXTURE_2D, tex_downloaded);
 	}
-#endif
 }
 
 #endif //HWRENDER

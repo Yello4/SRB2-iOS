@@ -5708,7 +5708,15 @@ void HWR_RenderPlayerView(INT32 viewnumber, player_t *player)
 // Can't have palette rendering if shaders are disabled.
 boolean HWR_ShouldUsePaletteRendering(void)
 {
+#ifdef HAVE_GLES2
+	// OpenGL ES 2.0 has no 1D/3D textures, and the GLES2 backend never uploads
+	// the RGB -> palette index lookup table (SetPaletteLookup is a stub), so the
+	// palette postprocess pass can only output black. Keep palette rendering
+	// off here; gr_paletterendering is ignored by the GLES2 renderer.
+	return false;
+#else
 	return (pMasterPalette != NULL && cv_glpaletterendering.value && HWR_UseShader());
+#endif
 }
 
 // enable or disable palette rendering state depending on settings and availability
